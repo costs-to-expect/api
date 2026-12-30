@@ -79,6 +79,16 @@ class Resource extends Model
         return $this->belongsTo(ResourceType::class, 'resource_type_id', 'id');
     }
 
+    /**
+     * Every resource id, not a page of them, for when all of them need to be worked through
+     */
+    public function idsForResourceType(int $resource_type_id): array
+    {
+        return $this->where('resource_type_id', '=', $resource_type_id)
+            ->pluck('id')
+            ->all();
+    }
+
     public function paginatedCollection(
         int $resource_type_id,
         int $offset = 0,

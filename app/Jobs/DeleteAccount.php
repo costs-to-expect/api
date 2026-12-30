@@ -52,10 +52,8 @@ class DeleteAccount implements ShouldQueue
             if (count($additional_permitted_users) === 0) {
                 $was_public = (bool) (new ResourceType())->instance($resource_type_id)?->public;
 
-                $resources = (new Resource())->paginatedCollection($resource_type_id);
-
-                foreach ($resources as $resource) {
-                    $this->deleteResourceAndAllData($resource_type_id, $resource['resource_id']);
+                foreach ((new Resource())->idsForResourceType($resource_type_id) as $resource_id) {
+                    $this->deleteResourceAndAllData($resource_type_id, $resource_id);
                 }
 
                 $this->deletes = [];

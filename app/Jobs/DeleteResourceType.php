@@ -87,10 +87,8 @@ class DeleteResourceType implements ShouldQueue
         if (count($additional_permitted_users) === 0) {
             $was_public = (bool) (new ResourceType())->instance($this->resource_type_id)?->public;
 
-            $resources = (new Resource())->paginatedCollection($this->resource_type_id);
-
-            foreach ($resources as $resource) {
-                $this->deleteResourceAndAllData($this->resource_type_id, $resource['resource_id']);
+            foreach ((new Resource())->idsForResourceType($this->resource_type_id) as $resource_id) {
+                $this->deleteResourceAndAllData($this->resource_type_id, $resource_id);
             }
 
             $this->deletes = [];
