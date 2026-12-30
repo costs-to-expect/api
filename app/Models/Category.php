@@ -152,9 +152,9 @@ class Category extends Model
         return $result?->toArray();
     }
 
-    public function instance(int $category_id): ?Category
+    public function instance(int $resource_type_id, int $category_id): ?Category
     {
-        return $this->find($category_id);
+        return $this->where('resource_type_id', '=', $resource_type_id)->find($category_id);
     }
 
     public function categoriesByResourceType(int $resource_type_id): array

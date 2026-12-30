@@ -152,8 +152,8 @@ class ItemSubcategoryController extends Controller
         $item_type = Select::itemType((int) $resource_type_id);
 
         return match ($item_type) {
-            'allocated-expense' => $this->optionsAllocatedExpenseCollection((int) $resource_type_id, (int) $item_category_id),
-            'allocated-transaction' => $this->optionsAllocatedTransactionCollection((int) $resource_type_id, (int) $item_category_id),
+            'allocated-expense' => $this->optionsAllocatedExpenseCollection((int) $resource_type_id, (int) $resource_id, (int) $item_id, (int) $item_category_id),
+            'allocated-transaction' => $this->optionsAllocatedTransactionCollection((int) $resource_type_id, (int) $resource_id, (int) $item_id, (int) $item_category_id),
             'game' => \App\HttpResponse\Response::notSupported(),
             default => throw new \OutOfRangeException('No item type definition for ' . $item_type, 500),
         };
@@ -161,40 +161,44 @@ class ItemSubcategoryController extends Controller
 
     private function optionsAllocatedExpenseCollection(
         int $resource_type_id,
+        int $resource_id,
+        int $item_id,
         int $item_category_id
     ): JsonResponse {
         if ($this->hasViewAccessToResourceType($resource_type_id) === false) {
             return \App\HttpResponse\Response::notFoundOrNotAccessible(trans('entities.item-category'));
         }
 
-        $item_category = (new ItemCategory())->find($item_category_id);
+        $item_category = (new ItemCategory())->instance($resource_type_id, $resource_id, $item_id, $item_category_id);
         if ($item_category === null) {
             return \App\HttpResponse\Response::notFound(trans('entities.item-category'));
         }
 
         $response = new AllocatedExpenseCollection($this->permissions((int) $resource_type_id));
 
-        return $response->setAllowedValuesForFields((new \App\Models\AllowedValue\Subcategory())->allowedValues($item_category->category_id))
+        return $response->setAllowedValuesForFields((new \App\Models\AllowedValue\Subcategory())->allowedValues((int) $item_category->item_category_category_id))
             ->create()
             ->response();
     }
 
     private function optionsAllocatedTransactionCollection(
         int $resource_type_id,
+        int $resource_id,
+        int $item_id,
         int $item_category_id
     ): JsonResponse {
         if ($this->hasViewAccessToResourceType($resource_type_id) === false) {
             return \App\HttpResponse\Response::notFoundOrNotAccessible(trans('entities.item-category'));
         }
 
-        $item_category = (new ItemCategory())->find($item_category_id);
+        $item_category = (new ItemCategory())->instance($resource_type_id, $resource_id, $item_id, $item_category_id);
         if ($item_category === null) {
             return \App\HttpResponse\Response::notFound(trans('entities.item-category'));
         }
 
         $response = new AllocatedTransactionCollection($this->permissions((int) $resource_type_id));
 
-        return $response->setAllowedValuesForFields((new \App\Models\AllowedValue\Subcategory())->allowedValues($item_category->category_id))
+        return $response->setAllowedValuesForFields((new \App\Models\AllowedValue\Subcategory())->allowedValues((int) $item_category->item_category_category_id))
             ->create()
             ->response();
     }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\HttpResponse\Response;
 use App\ItemType\Select;
 use App\Jobs\ClearCache;
+use App\Models\Item;
 use App\Models\ItemPartialTransfer;
 use App\HttpRequest\Validate\ItemPartialTransfer as ItemPartialTransferValidator;
 use App\Transformer\ItemPartialTransfer as ItemPartialTransferTransformer;
@@ -49,7 +50,9 @@ class ItemPartialTransferController extends Controller
             ->setUserId($this->user_id);
 
         try {
-            $partial_transfer = (new ItemPartialTransfer())->find($item_partial_transfer_id);
+            $partial_transfer = (new ItemPartialTransfer())
+                ->where('resource_type_id', '=', $resource_type_id)
+                ->find($item_partial_transfer_id);
 
             if ($partial_transfer !== null) {
                 $partial_transfer->delete();
@@ -59,7 +62,7 @@ class ItemPartialTransferController extends Controller
                 return Response::successNoContent();
             }
 
-            return Response::failedToSelectModelForUpdateOrDelete();
+            return Response::notFound(trans('entities.item-partial-transfer'));
         } catch (QueryException $e) {
             return Response::foreignKeyConstraintError($e);
         } catch (Exception $e) {
@@ -90,6 +93,10 @@ class ItemPartialTransferController extends Controller
         int $resource_id,
         int $item_id
     ): JsonResponse {
+        if ((new Item())->instance($resource_type_id, $resource_id, $item_id) === null) {
+            return Response::notFound(trans('entities.item'));
+        }
+
         $validator = (new ItemPartialTransferValidator())->create(
             [
                 'resource_type_id' => $resource_type_id,

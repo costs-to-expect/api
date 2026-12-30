@@ -14,8 +14,7 @@ return [
         ],
         'winner_id' => [
             'sometimes',
-            'nullable',
-            'exists:category,id'
+            'nullable'
         ],
         'score' => [
             'sometimes',
