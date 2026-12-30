@@ -5,8 +5,7 @@ declare(strict_types=1);
 return [
     'fields' => [
         'category_id' => [
-            'required',
-            'exists:category,id'
+            'required'
         ]
     ],
     'messages' => [

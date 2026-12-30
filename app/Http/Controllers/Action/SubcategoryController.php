@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\HttpResponse\Response;
 use App\Jobs\ClearCache;
+use App\Models\Category;
 use App\Models\Subcategory;
 use App\HttpRequest\Validate\Subcategory as SubcategoryValidator;
 use App\Transformer\Subcategory as SubcategoryTransformer;
@@ -36,6 +37,10 @@ class SubcategoryController extends Controller
     {
         if ($this->hasWriteAccessToResourceType((int) $resource_type_id) === false) {
             return \App\HttpResponse\Response::notFoundOrNotAccessible(trans('entities.category'));
+        }
+
+        if ((new Category())->instance((int) $resource_type_id, (int) $category_id) === null) {
+            return Response::notFound(trans('entities.category'));
         }
 
         $validator = (new SubcategoryValidator())->create(['category_id' => $category_id]);
@@ -89,6 +94,10 @@ class SubcategoryController extends Controller
             return \App\HttpResponse\Response::notFoundOrNotAccessible(trans('entities.subcategory'));
         }
 
+        if ((new Category())->instance((int) $resource_type_id, (int) $category_id) === null) {
+            return Response::notFound(trans('entities.category'));
+        }
+
         $sub_category = (new Subcategory())->instance(
             $category_id,
             $subcategory_id
@@ -135,6 +144,10 @@ class SubcategoryController extends Controller
     ): JsonResponse {
         if ($this->hasWriteAccessToResourceType((int) $resource_type_id) === false) {
             return \App\HttpResponse\Response::notFoundOrNotAccessible(trans('entities.subcategory'));
+        }
+
+        if ((new Category())->instance((int) $resource_type_id, (int) $category_id) === null) {
+            return Response::notFound(trans('entities.category'));
         }
 
         $subcategory = (new Subcategory())->instance($category_id, $subcategory_id);

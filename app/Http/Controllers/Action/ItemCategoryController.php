@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\HttpResponse\Response;
 use App\ItemType\Select;
 use App\Jobs\ClearCache;
+use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Transformer\ItemCategory as ItemCategoryTransformer;
 use Exception;
@@ -13,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
+use Illuminate\Validation\Rule;
 
 /**
  * @author Dean Blackborough <dean@g3d-development.com>
@@ -46,6 +48,10 @@ class ItemCategoryController extends Controller
         int $item_id,
         int $assignment_limit = 1
     ): JsonResponse {
+        if ((new Item())->instance($resource_type_id, $resource_id, $item_id) === null) {
+            return Response::notFound(trans('entities.item'));
+        }
+
         $assigned = (new ItemCategory())->numberAssigned(
             $resource_type_id,
             $resource_id,
@@ -67,9 +73,12 @@ class ItemCategoryController extends Controller
             $messages[$key] = trans($custom_message);
         }
 
+        $rules = Config::get('api.item-category.validation-post.fields');
+        $rules['category_id'][] = Rule::exists('category', 'id')->where('resource_type_id', $resource_type_id);
+
         $validator = ValidatorFacade::make(
             ['category_id' => $category_id],
-            Config::get('api.item-category.validation-post.fields'),
+            $rules,
             $messages
         );
 

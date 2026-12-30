@@ -86,7 +86,7 @@ class CategoryController extends Controller
             ])
             ->setUserId($this->user_id);
 
-        $category = (new Category())->find($category_id);
+        $category = (new Category())->instance((int) $resource_type_id, (int) $category_id);
         if ($category === null) {
             return Response::notFound(trans('entities.category'));
         }
@@ -118,10 +118,10 @@ class CategoryController extends Controller
             return \App\HttpResponse\Response::notFoundOrNotAccessible(trans('entities.item-category'));
         }
 
-        $category = (new Category())->instance($category_id);
+        $category = (new Category())->instance((int) $resource_type_id, (int) $category_id);
 
         if ($category === null) {
-            return Response::failedToSelectModelForUpdateOrDelete();
+            return Response::notFound(trans('entities.category'));
         }
 
         if (count($request->all()) === 0) {

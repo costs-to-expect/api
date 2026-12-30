@@ -13,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
+use Illuminate\Validation\Rule;
 
 /**
  * @author Dean Blackborough <dean@g3d-development.com>
@@ -51,6 +52,17 @@ class ItemSubcategoryController extends Controller
         int $item_category_id,
         int $assignment_limit = 1
     ): JsonResponse {
+        $item_category = (new ItemCategory())->instance(
+            $resource_type_id,
+            $resource_id,
+            $item_id,
+            $item_category_id
+        );
+
+        if ($item_category === null) {
+            return \App\HttpResponse\Response::notFound(trans('entities.item-category'));
+        }
+
         $assigned = (new ItemSubcategory())->numberAssigned(
             $resource_type_id,
             $resource_id,
@@ -61,10 +73,6 @@ class ItemSubcategoryController extends Controller
         if ($assigned >= $assignment_limit) {
             return \App\HttpResponse\Response::subcategoryAssignmentLimit($assignment_limit);
         }
-
-        $item_category = (new ItemCategory())
-            ->where('item_id', '=', $item_id)
-            ->find($item_category_id);
 
         $decode = $this->hash->subcategory()->decode(request()->input('subcategory_id'));
         $subcategory_id = null;
@@ -77,23 +85,21 @@ class ItemSubcategoryController extends Controller
             $messages[$key] = trans($custom_message);
         }
 
+        $category_id = (int) $item_category->item_category_category_id;
+
+        $rules = Config::get('api.item-subcategory.validation-post.fields');
+        $rules['subcategory_id'][] = Rule::exists('sub_category', 'id')->where('category_id', $category_id);
+
         $validator = ValidatorFacade::make(
             ['subcategory_id' => $subcategory_id],
-            [
-                ...[
-                    'subcategory_id' => [
-                        'required'
-                    ],
-                ],
-                ...Config::get('api.item-subcategory.validation-post.fields')
-            ],
+            $rules,
             $messages
         );
 
         if ($validator->fails()) {
             return \App\HttpResponse\Response::validationErrors(
                 $validator,
-                (new \App\Models\AllowedValue\Subcategory())->allowedValues($item_category->category_id)
+                (new \App\Models\AllowedValue\Subcategory())->allowedValues($category_id)
             );
         }
 

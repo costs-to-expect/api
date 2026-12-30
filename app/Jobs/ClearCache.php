@@ -51,6 +51,13 @@ class ClearCache implements ShouldQueue
         $cache_key_group = new KeyGroup($this->payload['route_parameters']);
         $cache_keys = $cache_key_group->keys($this->payload['group_key']);
 
+        // Anyone could have a public resource type cached, not only the users with permission to it
+        if ($this->payload['group_key'] === KeyGroup::RESOURCE_TYPE_NO_LONGER_PUBLIC) {
+            $cache_control->clearMatchingCacheKeysForEveryone($cache_keys);
+
+            return;
+        }
+
         if (array_key_exists('resource_type_id', $this->payload['route_parameters'])) {
             $additional_permitted_users = (new Permission())->additionalPermittedUsers(
                 $this->payload['route_parameters']['resource_type_id'],

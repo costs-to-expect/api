@@ -14,6 +14,7 @@ use App\Jobs\ClearCache;
 use App\Models\Item;
 use App\Models\ItemPartialTransfer;
 use App\Models\ItemTransfer;
+use App\Models\Resource;
 use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
+use Illuminate\Validation\Rule;
 
 /**
  * @author Dean Blackborough <dean@g3d-development.com>
@@ -34,6 +36,10 @@ class ItemController extends Controller
     {
         if ($this->hasWriteAccessToResourceType((int) $resource_type_id) === false) {
             return Response::notFoundOrNotAccessible(trans('entities.resource'));
+        }
+
+        if ((new Resource())->instance((int) $resource_type_id, (int) $resource_id) === null) {
+            return Response::notFound(trans('entities.resource'));
         }
 
         $item_type = Select::itemType((int) $resource_type_id);
@@ -658,7 +664,11 @@ class ItemController extends Controller
             return $invalid_fields;
         }
 
-        $this->validateGameForUpdate();
+        // Only winner_id is enforced here, the other rules have never been applied to game updates
+        $validator = $this->validateGameForUpdate($resource_type_id);
+        if ($validator !== null && $validator->errors()->has('winner_id')) {
+            return \App\HttpResponse\Response::validationErrors($validator);
+        }
 
         $request = request();
 
@@ -1370,7 +1380,7 @@ class ItemController extends Controller
         return null;
     }
 
-    private function validateGameForUpdate(): ?\Illuminate\Validation\Validator
+    private function validateGameForUpdate(int $resource_type_id): ?\Illuminate\Validation\Validator
     {
         $request = request();
 
@@ -1392,6 +1402,9 @@ class ItemController extends Controller
             $messages[$key] = trans($custom_message);
         }
 
+        $rules = LaravelConfig::get($config_base_path . '.validation-patch.fields', []);
+        $rules['winner_id'][] = Rule::exists('category', 'id')->where('resource_type_id', $resource_type_id);
+
         $validator = ValidatorFacade::make(
             [
                 ...$request->only([
@@ -1403,7 +1416,7 @@ class ItemController extends Controller
                 ]),
                 ...$merge_array
             ],
-            LaravelConfig::get($config_base_path . '.validation-patch.fields', []),
+            $rules,
             $messages
         );
 

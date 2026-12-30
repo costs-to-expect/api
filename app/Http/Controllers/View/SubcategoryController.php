@@ -5,6 +5,7 @@ namespace App\Http\Controllers\View;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\HttpResponse\Header;
+use App\Models\Category;
 use App\Models\Subcategory;
 use App\HttpOptionResponse\SubcategoryCollection;
 use App\HttpOptionResponse\SubcategoryItem;
@@ -111,6 +112,10 @@ class SubcategoryController extends Controller
     ): JsonResponse {
         if ($this->hasViewAccessToResourceType((int) $resource_type_id) === false) {
             return \App\HttpResponse\Response::notFoundOrNotAccessible(trans('entities.subcategory'));
+        }
+
+        if ((new Category())->instance((int) $resource_type_id, (int) $category_id) === null) {
+            return \App\HttpResponse\Response::notFound(trans('entities.category'));
         }
 
         $subcategory = (new Subcategory())->single(

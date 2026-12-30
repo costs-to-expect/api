@@ -7,6 +7,7 @@ use App\Jobs\DeleteResourceType;
 use App\Notifications\FailedJob;
 use App\Notifications\ResourceTypeDeleted;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -142,5 +143,41 @@ class DeleteResourceTypeTest extends TestCase
         $this->assertDatabaseHas('resource_type', ['id' => $raw_resource_type_id]);
         $this->assertDatabaseHas('permitted_user', ['resource_type_id' => $raw_resource_type_id, 'user_id' => $owner->id]);
         $this->assertDatabaseHas('permitted_user', ['resource_type_id' => $raw_resource_type_id, 'user_id' => $other_user->id]);
+    }
+
+    #[Test]
+    public function everyResourceIsDeletedNotOnlyTheFirstTen(): void
+    {
+        Notification::fake();
+
+        // SQLite ignores foreign keys unless asked, MySQL always enforces them
+        Schema::enableForeignKeyConstraints();
+
+        $hash = new Hash();
+
+        $owner = $this->createUser();
+        $this->actingAs($owner);
+
+        $resource_type_id = $this->quickCreateAllocatedExpenseResourceType();
+        for ($i = 0; $i < 11; $i++) {
+            $resource_id = $this->quickCreateAllocatedExpenseResource($resource_type_id);
+        }
+
+        // The eleventh resource has something in every table which hangs off a resource
+        $item_id = $this->quickCreateAllocatedExpenseItem($resource_type_id, $resource_id);
+        $category_id = $this->quickCreateRandomCategory($resource_type_id);
+        $item_category_id = $this->quickCreateItemCategory($resource_type_id, $resource_id, $item_id, $category_id);
+        $subcategory_id = $this->quickCreateRandomSubcategory($resource_type_id, $category_id);
+        $this->quickCreateItemSubcategory($resource_type_id, $resource_id, $item_id, $item_category_id, $subcategory_id);
+
+        $raw_resource_type_id = $hash->decode('resource-type', $resource_type_id);
+
+        (new DeleteResourceType($owner->id, $raw_resource_type_id))->handle();
+
+        $this->assertDatabaseMissing('resource', ['resource_type_id' => $raw_resource_type_id]);
+        $this->assertDatabaseMissing('resource_type', ['id' => $raw_resource_type_id]);
+        $this->assertDatabaseMissing('item', ['id' => $hash->decode('item', $item_id)]);
+
+        Notification::assertSentOnDemandTimes(FailedJob::class, 0);
     }
 }

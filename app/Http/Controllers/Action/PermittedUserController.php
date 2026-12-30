@@ -101,12 +101,19 @@ class PermittedUserController extends Controller
             ->setRouteParameters([])
             ->setUserId($this->user_id);
 
+        // The removed user's permissions are cached too, without this they keep their access
+        $removed_user_cache_job_payload = (new \App\Cache\JobPayload())
+            ->setGroupKey(\App\Cache\KeyGroup::PERMITTED_USER_DELETE)
+            ->setRouteParameters([])
+            ->setUserId((int) $permitted_user->user_id);
+
         try {
             DB::transaction(function () use ($permitted_user) {
                 $permitted_user->delete();
             });
 
             ClearCache::dispatchSync($cache_job_payload->payload());
+            ClearCache::dispatchSync($removed_user_cache_job_payload->payload());
 
             return Response::successNoContent();
         } catch (QueryException $e) {
