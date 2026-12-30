@@ -132,6 +132,15 @@ class ResourceTypeController extends Controller
 
                 ClearCache::dispatchSync($cache_job_payload->payload());
 
+                if ((bool) $resource_type->public === true) {
+                    $no_longer_public_cache_job_payload = (new \App\Cache\JobPayload())
+                        ->setGroupKey(\App\Cache\KeyGroup::RESOURCE_TYPE_NO_LONGER_PUBLIC)
+                        ->setRouteParameters([])
+                        ->setUserId($this->user_id);
+
+                    ClearCache::dispatchSync($no_longer_public_cache_job_payload->payload());
+                }
+
                 return \App\HttpResponse\Response::successNoContent();
             } catch (QueryException $e) {
                 return \App\HttpResponse\Response::foreignKeyConstraintError($e);
@@ -200,12 +209,12 @@ class ResourceTypeController extends Controller
             ClearCache::dispatchSync($cache_job_payload->payload());
 
             if ($was_public === true && (bool) $resource_type->public === false) {
-                $made_private_cache_job_payload = (new \App\Cache\JobPayload())
-                    ->setGroupKey(\App\Cache\KeyGroup::RESOURCE_TYPE_MADE_PRIVATE)
+                $no_longer_public_cache_job_payload = (new \App\Cache\JobPayload())
+                    ->setGroupKey(\App\Cache\KeyGroup::RESOURCE_TYPE_NO_LONGER_PUBLIC)
                     ->setRouteParameters([])
                     ->setUserId($this->user_id);
 
-                ClearCache::dispatchSync($made_private_cache_job_payload->payload());
+                ClearCache::dispatchSync($no_longer_public_cache_job_payload->payload());
             }
         } catch (Exception $e) {
             return \App\HttpResponse\Response::failedToSaveModelForUpdate($e);

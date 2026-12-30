@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Permission;
 use App\Models\PermittedUser;
 use App\Models\Resource;
+use App\Models\ResourceType;
 use App\Models\Utility;
 use App\Notifications\FailedJob;
 use App\Notifications\ResourceDeleted;
@@ -84,6 +85,8 @@ class DeleteResourceType implements ShouldQueue
         }
 
         if (count($additional_permitted_users) === 0) {
+            $was_public = (bool) (new ResourceType())->instance($this->resource_type_id)?->public;
+
             $resources = (new Resource())->paginatedCollection($this->resource_type_id);
 
             foreach ($resources as $resource) {
@@ -112,6 +115,15 @@ class DeleteResourceType implements ShouldQueue
                 $this->fail($e);
 
                 return;
+            }
+
+            if ($was_public === true) {
+                $no_longer_public_cache_job_payload = (new \App\Cache\JobPayload())
+                    ->setGroupKey(\App\Cache\KeyGroup::RESOURCE_TYPE_NO_LONGER_PUBLIC)
+                    ->setRouteParameters([])
+                    ->setUserId($this->user_id);
+
+                ClearCache::dispatchSync($no_longer_public_cache_job_payload->payload());
             }
 
             Notification::route('mail', Config::get('api.app.config.admin_email'))

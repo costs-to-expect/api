@@ -52,7 +52,7 @@ class ClearCache implements ShouldQueue
         $cache_keys = $cache_key_group->keys($this->payload['group_key']);
 
         // Anyone could have a public resource type cached, not only the users with permission to it
-        if ($this->payload['group_key'] === KeyGroup::RESOURCE_TYPE_MADE_PRIVATE) {
+        if ($this->payload['group_key'] === KeyGroup::RESOURCE_TYPE_NO_LONGER_PUBLIC) {
             $cache_control->clearMatchingCacheKeysForEveryone($cache_keys);
 
             return;

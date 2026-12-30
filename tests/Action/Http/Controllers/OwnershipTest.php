@@ -3,9 +3,12 @@
 namespace Tests\Action\Http\Controllers;
 
 use App\HttpRequest\Hash;
+use App\Jobs\DeleteAccount;
+use App\Jobs\DeleteResourceType;
 use App\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -337,6 +340,50 @@ final class OwnershipTest extends TestCase
         $this->getJson($categories)->assertOk();
     }
 
+    public static function publicResourceTypeDeletions(): array
+    {
+        return [
+            'delete endpoint' => ['endpoint'],
+            'delete resource type job' => ['resource type job'],
+            'delete account job' => ['account job'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('publicResourceTypeDeletions')]
+    public function deletedPublicResourceTypeIsNoLongerServed(string $deleted_by): void
+    {
+        config(['api.app.cache.enable' => true]);
+        Notification::fake();
+
+        // The endpoint only deletes an empty resource type, the jobs delete everything inside one
+        $owner = $deleted_by === 'endpoint' ? $this->createEmptyPublicResourceType() : $this->createPublicTenant();
+        $visitors = [null, $this->createUser()];
+        $categories = route('category.list', ['resource_type_id' => $owner['resource_type']]);
+
+        foreach ($visitors as $visitor) {
+            $this->startNewRequest($visitor);
+            $this->getJson($categories)->assertOk();
+            $this->startNewRequest($visitor);
+            $this->getJson(route('resource-type.list'))->assertJsonFragment(['id' => $owner['resource_type']]);
+        }
+
+        $this->startNewRequest($owner['user']);
+        match ($deleted_by) {
+            'endpoint' => $this->deleteJson(route('resource-type.delete', ['resource_type_id' => $owner['resource_type']]))->assertNoContent(),
+            'resource type job' => DeleteResourceType::dispatchSync($owner['user']->id, $owner['ids']['resource_type']),
+            'account job' => DeleteAccount::dispatchSync($owner['user']->id),
+        };
+        $this->assertDatabaseMissing('resource_type', ['id' => $owner['ids']['resource_type']]);
+
+        foreach ($visitors as $visitor) {
+            $this->startNewRequest($visitor);
+            $this->getJson($categories)->assertForbidden();
+            $this->startNewRequest($visitor);
+            $this->getJson(route('resource-type.list'))->assertOk()->assertJsonMissing(['id' => $owner['resource_type']]);
+        }
+    }
+
     /**
      * Routes which were already scoped correctly, kept here so they stay that way
      */
@@ -389,6 +436,18 @@ final class OwnershipTest extends TestCase
         DB::table('resource_type')->where('id', $tenant['ids']['resource_type'])->update(['public' => 1]);
 
         return $tenant;
+    }
+
+    private function createEmptyPublicResourceType(): array
+    {
+        $hash = new Hash();
+        $user = $this->createUser();
+
+        $id = DB::table('resource_type')->insertGetId(['name' => 'Empty ' . $user->id, 'description' => 'x', 'public' => 1]);
+        DB::table('resource_type_item_type')->insert(['resource_type_id' => $id, 'item_type_id' => $hash->decode('item-type', $this->item_types['allocated-expense'])]);
+        DB::table('permitted_user')->insert(['resource_type_id' => $id, 'user_id' => $user->id, 'added_by' => $user->id]);
+
+        return ['user' => $user, 'ids' => ['resource_type' => $id], 'resource_type' => $hash->encode('resource-type', $id)];
     }
 
     private function setPublic(array $owner, bool $public): void
