@@ -282,10 +282,10 @@ final class OwnershipTest extends TestCase
         ]);
         $category = route('category.update', ['resource_type_id' => $owner['resource_type'], 'category_id' => $owner['category']]);
 
-        $this->actingAsForANewRequest($guest);
+        $this->startNewRequest($guest);
         $this->patchJson($category, ['description' => 'While shared'])->assertNoContent();
 
-        $this->actingAsForANewRequest($owner['user']);
+        $this->startNewRequest($owner['user']);
         $this->deleteJson(
             route('permitted-user.delete', [
                 'resource_type_id' => $owner['resource_type'],
@@ -293,10 +293,48 @@ final class OwnershipTest extends TestCase
             ])
         )->assertNoContent();
 
-        $this->actingAsForANewRequest($guest);
+        $this->startNewRequest($guest);
         $this->patchJson($category, ['description' => 'After removal'])->assertForbidden();
 
         $this->assertDatabaseHas('category', ['id' => $owner['ids']['category'], 'description' => 'While shared']);
+    }
+
+    public static function visitors(): array
+    {
+        return [
+            'anonymous' => [false],
+            'signed in, not a member' => [true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('visitors')]
+    public function resourceTypeMadePrivateIsHiddenImmediately(bool $signed_in): void
+    {
+        config(['api.app.cache.enable' => true]);
+
+        $owner = $this->createPublicTenant();
+        $visitor = $signed_in ? $this->createUser() : null;
+        $categories = route('category.list', ['resource_type_id' => $owner['resource_type']]);
+
+        $this->startNewRequest($visitor);
+        $this->getJson($categories)->assertOk();
+        $this->startNewRequest($visitor);
+        $this->getJson(route('resource-type.list'))->assertOk()->assertJsonFragment(['id' => $owner['resource_type']]);
+        $this->startNewRequest($visitor);
+        $summary_while_public = $this->getJson(route('summary.resource-type.list'))->assertOk()->json();
+
+        $this->setPublic($owner, false);
+
+        $this->startNewRequest($visitor);
+        $this->getJson($categories)->assertForbidden();
+        $this->startNewRequest($visitor);
+        $this->getJson(route('resource-type.list'))->assertOk()->assertJsonMissing(['id' => $owner['resource_type']]);
+        $this->startNewRequest($visitor);
+        $this->assertNotEquals($summary_while_public, $this->getJson(route('summary.resource-type.list'))->json());
+
+        $this->startNewRequest($owner['user']);
+        $this->getJson($categories)->assertOk();
     }
 
     /**
@@ -345,7 +383,24 @@ final class OwnershipTest extends TestCase
         $this->assertEquals($before, $this->snapshot());
     }
 
-    private function actingAsForANewRequest(User $user): void
+    private function createPublicTenant(): array
+    {
+        $tenant = $this->createTenant();
+        DB::table('resource_type')->where('id', $tenant['ids']['resource_type'])->update(['public' => 1]);
+
+        return $tenant;
+    }
+
+    private function setPublic(array $owner, bool $public): void
+    {
+        $this->startNewRequest($owner['user']);
+        $this->patchJson(
+            route('resource-type.update', ['resource_type_id' => $owner['resource_type']]),
+            ['public' => $public]
+        )->assertNoContent();
+    }
+
+    private function startNewRequest(?User $user = null): void
     {
         // Controllers and guards are reused between requests in a single test, start both again
         Auth::forgetGuards();
@@ -353,7 +408,9 @@ final class OwnershipTest extends TestCase
             $route->flushController();
         }
 
-        $this->actingAs($user);
+        if ($user !== null) {
+            $this->actingAs($user);
+        }
     }
 
     private function snapshot(): array

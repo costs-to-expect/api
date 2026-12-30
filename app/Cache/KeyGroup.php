@@ -21,6 +21,7 @@ class KeyGroup
     public const RESOURCE_TYPE_CREATE = 'resource_type_create';
     public const RESOURCE_TYPE_DELETE = 'resource_type_delete';
     public const RESOURCE_TYPE_UPDATE = 'resource_type_update';
+    public const RESOURCE_TYPE_MADE_PRIVATE = 'resource_type_made_private'; // Cleared for every user
 
     public const CATEGORY_CREATE = 'category_create';
     public const CATEGORY_DELETE = 'category_delete';
@@ -102,6 +103,12 @@ class KeyGroup
             case self::RESOURCE_TYPE_UPDATE:
                 return [
                     $this->key->resourceTypes()
+                ];
+
+            case self::RESOURCE_TYPE_MADE_PRIVATE:
+                return [
+                    $this->key->viewableResourceTypes(),
+                    $this->key->resourceTypes(), // Includes everything beneath a resource type
                 ];
 
             case self::SUBCATEGORY_CREATE:

@@ -181,6 +181,8 @@ class ResourceTypeController extends Controller
             return Response::invalidFieldsInRequest($invalid_fields);
         }
 
+        $was_public = (bool) $resource_type->public;
+
         foreach ($request->all() as $key => $value) {
             $resource_type->$key = $value;
         }
@@ -196,6 +198,15 @@ class ResourceTypeController extends Controller
             $resource_type->save();
 
             ClearCache::dispatchSync($cache_job_payload->payload());
+
+            if ($was_public === true && (bool) $resource_type->public === false) {
+                $made_private_cache_job_payload = (new \App\Cache\JobPayload())
+                    ->setGroupKey(\App\Cache\KeyGroup::RESOURCE_TYPE_MADE_PRIVATE)
+                    ->setRouteParameters([])
+                    ->setUserId($this->user_id);
+
+                ClearCache::dispatchSync($made_private_cache_job_payload->payload());
+            }
         } catch (Exception $e) {
             return \App\HttpResponse\Response::failedToSaveModelForUpdate($e);
         }

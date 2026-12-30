@@ -92,6 +92,22 @@ class Control
         }
     }
 
+    /**
+     * Clear the matching keys for the public and for every user, for when access is taken away from
+     * people we can't list
+     */
+    public function clearMatchingCacheKeysForEveryone(array $key_wildcards): void
+    {
+        foreach ($key_wildcards as $key_wildcard) {
+            // The wildcard stands in for the public prefix and every user prefix
+            $keys = (new Cache())->matchingKeys($this->laravel_cache_prefix . '-%', $key_wildcard);
+
+            foreach ($keys as $key) {
+                $this->clearCacheKeyByItsFullName($key['key']);
+            }
+        }
+    }
+
     public function getByKey(string $key): ?array
     {
         return LaravelCache::get($this->cache_prefix . $this->normalizeKey($key));
